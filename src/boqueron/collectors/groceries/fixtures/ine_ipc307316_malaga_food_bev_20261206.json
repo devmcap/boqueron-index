@@ -1,0 +1,19 @@
+{"COD":"IPC307316", "Nombre":"Málaga. Alimentos y bebidas no alcohólicas. Índice. ", "T3_Unidad":"Índice", "T3_Escala":" ", "MetaData":[{"Id":30, "T3_Variable":"Provincias", "Nombre":"Málaga", "Codigo":"29"}
+,{"Id":304093, "T3_Variable":"Grupos ECOICOP", "Nombre":"Alimentos y bebidas no alcohólicas", "Codigo":"01"}
+,{"Id":83, "T3_Variable":"Índices y Tasas", "Nombre":"Índice", "Codigo":"0"}
+]
+, "Data":[{"Fecha":"2025-10-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M10", "Anyo":2025, "Valor":100.756}
+,{"Fecha":"2025-11-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M11", "Anyo":2025, "Valor":101.288}
+,{"Fecha":"2025-12-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M12", "Anyo":2025, "Valor":101.279}
+,{"Fecha":"2026-01-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M01", "Anyo":2026, "Valor":102.066}
+,{"Fecha":"2026-02-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M02", "Anyo":2026, "Valor":102.642}
+,{"Fecha":"2026-03-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M03", "Anyo":2026, "Valor":102.305}
+,{"Fecha":"2026-04-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M04", "Anyo":2026, "Valor":102.928}
+,{"Fecha":"2026-05-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M05", "Anyo":2026, "Valor":102.804}
+,{"Fecha":"2026-06-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M06", "Anyo":2026, "Valor":102.86}
+,{"Fecha":"2026-07-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M07", "Anyo":2026, "Valor":102.015}
+,{"Fecha":"2026-08-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M08", "Anyo":2026, "Valor":102.215}
+,{"Fecha":"2026-09-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M09", "Anyo":2026, "Valor":102.065}
+,{"Fecha":"2026-10-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M10", "Anyo":2026, "Valor":103.382}
+]
+}
