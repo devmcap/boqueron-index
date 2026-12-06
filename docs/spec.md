@@ -92,12 +92,7 @@ Rules:
 
 **The tech lead (human)** writes the spec and the contracts, splits the work, reviews every PR and integrates.
 
-**Agent rules** (in `CLAUDE.md`):
-- One task = one branch = one worktree = one small PR.
-- Nothing outside the assigned directory is touched without asking.
-- Every PR includes tests that pass CI and explains what was decided and why.
-- If the spec does not cover something, stop and ask.
-- Everything in the repository is written in English.
+**How the work is split**: each task runs in its own agent, git worktree and branch, and ends in one small PR with tests that the tech lead reviews. Project-specific rules for agents live in `CLAUDE.md`.
 
 ### Work waves
 
