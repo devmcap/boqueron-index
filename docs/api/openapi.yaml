@@ -3,17 +3,17 @@ info:
   title: The Boquerón Index API
   version: 0.1.0
   description: |
-    API pública de solo lectura. Este fichero es el contrato entre el backend (FastAPI)
-    y la web (Next.js): la web puede simular respuestas a partir de él antes de que
-    exista el backend. Cualquier cambio necesita la aprobación del tech lead.
+    Public read-only API. This file is the contract between the backend (FastAPI)
+    and the website (Next.js): the website can mock responses from it before the
+    backend exists. Any change needs the tech lead's approval.
 
-    Convenciones: fechas en ISO 8601 UTC; precios como string decimal ("1.539") para
-    no perder precisión.
+    Conventions: datetimes in ISO 8601 UTC; prices as decimal strings ("1.539") so
+    no precision is lost.
 
 paths:
   /v1/summary:
     get:
-      summary: Resumen del día para la portada
+      summary: Daily summary for the home page
       responses:
         "200":
           description: OK
@@ -23,7 +23,7 @@ paths:
 
   /v1/fuel/stations:
     get:
-      summary: Gasolineras con su último precio
+      summary: Fuel stations with their latest price
       parameters:
         - { name: fuel, in: query, required: true, schema: { $ref: "#/components/schemas/FuelType" } }
         - { name: lat, in: query, schema: { type: number } }
@@ -32,7 +32,7 @@ paths:
         - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 500 } }
       responses:
         "200":
-          description: Ordenadas por precio ascendente (y por distancia si se envían lat/lon)
+          description: Sorted by ascending price (and by distance when lat/lon are sent)
           content:
             application/json:
               schema:
@@ -41,7 +41,7 @@ paths:
 
   /v1/fuel/stations/{station_id}/history:
     get:
-      summary: Histórico de precios de una gasolinera
+      summary: Price history of a fuel station
       parameters:
         - { name: station_id, in: path, required: true, schema: { type: string } }
         - { name: fuel, in: query, required: true, schema: { $ref: "#/components/schemas/FuelType" } }
@@ -53,13 +53,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Series" }
-        "404": { description: Gasolinera no encontrada }
+        "404": { description: Station not found }
 
   /v1/electricity/prices:
     get:
-      summary: Precio de la luz por horas (PVPC) de un día
+      summary: Hourly electricity prices (PVPC) for one day
       parameters:
-        - { name: date, in: query, schema: { type: string, format: date }, description: "Por defecto, hoy (hora de Madrid)" }
+        - { name: date, in: query, schema: { type: string, format: date }, description: "Defaults to today (Madrid time)" }
       responses:
         "200":
           description: OK
@@ -78,17 +78,17 @@ paths:
                       properties:
                         hour: { type: integer, minimum: 0, maximum: 23 }
                         price: { $ref: "#/components/schemas/Price" }
-                        cheap: { type: boolean, description: "Entre las horas más baratas del día" }
-        "404": { description: Aún no hay precios para ese día }
+                        cheap: { type: boolean, description: "Among the cheapest hours of the day" }
+        "404": { description: No prices available for that day yet }
 
   /v1/housing/areas:
     get:
-      summary: Pisos turísticos por zona en la última instantánea
+      summary: Tourist flats per area in the latest snapshot
       parameters:
-        - { name: kind, in: query, schema: { type: string, enum: [distrito, barrio], default: barrio } }
+        - { name: kind, in: query, schema: { type: string, enum: [district, neighborhood], default: neighborhood } }
       responses:
         "200":
-          description: GeoJSON FeatureCollection; cada feature lleva las métricas en properties
+          description: GeoJSON FeatureCollection; each feature carries its metrics in properties
           content:
             application/geo+json:
               schema:
@@ -114,7 +114,7 @@ paths:
 
   /v1/groceries/basket:
     get:
-      summary: Evolución de la cesta fija por supermercado
+      summary: Fixed basket price over time, per supermarket chain
       parameters:
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
@@ -141,7 +141,7 @@ components:
 
     FuelType:
       type: string
-      enum: [gasolina95, gasolina98, diesel, diesel_premium, glp]
+      enum: [gasoline95, gasoline98, diesel, diesel_premium, lpg]
 
     Station:
       type: object
@@ -154,7 +154,7 @@ components:
         lat: { type: number }
         lon: { type: number }
         price: { $ref: "#/components/schemas/Price" }
-        distance_km: { type: number, description: "Solo si se enviaron lat/lon" }
+        distance_km: { type: number, description: "Only when lat/lon were sent" }
         updated_at: { type: string, format: date-time }
 
     Series:
@@ -183,7 +183,7 @@ components:
             required: [category, label, value, unit]
             properties:
               category: { type: string, enum: [fuel, electricity, housing, groceries] }
-              label: { type: string, examples: ["Gasolina 95, media en Málaga"] }
+              label: { type: string, examples: ["Gasoline 95, Málaga average"] }
               value: { $ref: "#/components/schemas/Price" }
               unit: { type: string }
-              change_7d_pct: { type: number, description: "Variación en 7 días, en %" }
+              change_7d_pct: { type: number, description: "7-day change, in %" }

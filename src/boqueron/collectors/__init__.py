@@ -1,8 +1,7 @@
-"""Collectors: un subpaquete por fuente de datos.
+"""Collectors: one subpackage per data source.
 
-Cada fuente vive en `collectors/<source_id>/` y expone una clase que cumple
-`boqueron.core.models.Collector`. Para que el pipeline la encuentre, se añade
-aquí al registro.
+Each source lives in `collectors/<source_id>/` and exposes a class that satisfies
+`boqueron.core.models.Collector`. Register it here so the pipeline can find it.
 """
 
 from boqueron.core.models import Collector

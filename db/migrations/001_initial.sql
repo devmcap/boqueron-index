@@ -1,25 +1,25 @@
--- The Boquerón Index: esquema inicial.
--- Las migraciones se aplican en orden numérico y nunca se editan una vez publicadas:
--- cualquier cambio va en una migración nueva (002_..., 003_...).
+-- The Boquerón Index: initial schema.
+-- Migrations are applied in numeric order and are never edited once published:
+-- any change goes into a new migration (002_..., 003_...).
 
 CREATE EXTENSION IF NOT EXISTS postgis;
 
--- Fuentes de datos (una fila por collector).
+-- Data sources (one row per collector).
 CREATE TABLE sources (
-    id            TEXT PRIMARY KEY,                 -- "carburantes", "pvpc", ...
+    id            TEXT PRIMARY KEY,                 -- "fuel", "electricity", ...
     name          TEXT NOT NULL,
     url           TEXT NOT NULL,
     license       TEXT,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Lo que tiene precio: una gasolinera, una hora del día, un anuncio, un producto.
+-- Anything with a price: a fuel station, an hour of the day, a listing, a product.
 CREATE TABLE items (
     id            BIGSERIAL PRIMARY KEY,
     source_id     TEXT NOT NULL REFERENCES sources(id),
     external_id   TEXT NOT NULL,                    -- Observation.item_id
     name          TEXT NOT NULL,
-    location      GEOGRAPHY(POINT, 4326),           -- NULL si no tiene ubicación
+    location      GEOGRAPHY(POINT, 4326),           -- NULL when it has no location
     extra         JSONB NOT NULL DEFAULT '{}',
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -27,7 +27,7 @@ CREATE TABLE items (
 );
 CREATE INDEX items_location_idx ON items USING GIST (location);
 
--- Cada ejecución de un collector.
+-- Every collector run.
 CREATE TABLE runs (
     id            BIGSERIAL PRIMARY KEY,
     source_id     TEXT NOT NULL REFERENCES sources(id),
@@ -35,28 +35,28 @@ CREATE TABLE runs (
     finished_at   TIMESTAMPTZ,
     status        TEXT NOT NULL DEFAULT 'running'
                   CHECK (status IN ('running', 'success', 'failed')),
-    raw_path      TEXT,                             -- dónde se guardó el RawSnapshot
+    raw_path      TEXT,                             -- where the RawSnapshot was stored
     observations  INTEGER,
     error         TEXT
 );
 CREATE INDEX runs_source_started_idx ON runs (source_id, started_at DESC);
 
--- La serie temporal de precios.
+-- The price time series.
 CREATE TABLE observations (
     item_id       BIGINT NOT NULL REFERENCES items(id),
-    category      TEXT NOT NULL,                    -- "gasolina95", "kwh", ...
+    category      TEXT NOT NULL,                    -- "gasoline95", "kwh", ...
     observed_at   TIMESTAMPTZ NOT NULL,
     price         NUMERIC(12, 4) NOT NULL CHECK (price >= 0),
     unit          TEXT NOT NULL,                    -- "EUR/l", "EUR/kWh", ...
     run_id        BIGINT REFERENCES runs(id),
-    PRIMARY KEY (item_id, category, observed_at)    -- reprocesar no duplica datos
+    PRIMARY KEY (item_id, category, observed_at)    -- reprocessing never duplicates data
 );
 CREATE INDEX observations_category_time_idx ON observations (category, observed_at DESC);
 
--- Zonas de Málaga (distritos y barrios) para agregar por área.
+-- Málaga areas (districts and neighborhoods) for per-area aggregation.
 CREATE TABLE areas (
     id            BIGSERIAL PRIMARY KEY,
-    kind          TEXT NOT NULL CHECK (kind IN ('distrito', 'barrio')),
+    kind          TEXT NOT NULL CHECK (kind IN ('district', 'neighborhood')),
     name          TEXT NOT NULL,
     geom          GEOGRAPHY(MULTIPOLYGON, 4326) NOT NULL,
     UNIQUE (kind, name)

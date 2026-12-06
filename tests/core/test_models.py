@@ -10,10 +10,10 @@ NOW = datetime(2026, 12, 6, 10, 0, tzinfo=UTC)
 
 def make_observation(**overrides):
     data = {
-        "source_id": "carburantes",
-        "item_id": "estacion-1234",
-        "item_name": "Gasolinera de prueba",
-        "category": "gasolina95",
+        "source_id": "fuel",
+        "item_id": "station-1234",
+        "item_name": "Test station",
+        "category": "gasoline95",
         "price": Decimal("1.539"),
         "unit": "EUR/l",
         "observed_at": NOW,
@@ -61,4 +61,4 @@ def test_point_validates_range():
 
 def test_raw_snapshot_requires_utc():
     with pytest.raises(ValueError):
-        RawSnapshot("pvpc", "https://example.org", datetime(2026, 12, 6), b"{}")
+        RawSnapshot("electricity", "https://example.org", datetime(2026, 12, 6), b"{}")

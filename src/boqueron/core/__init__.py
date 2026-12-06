@@ -1,1 +1,1 @@
-"""Tipos compartidos por todo el backend."""
+"""Shared types used across the backend."""

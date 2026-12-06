@@ -1,55 +1,55 @@
-# The Boquerón Index — Especificación v0.1
+# The Boquerón Index — Specification v0.1
 
-> Borrador del 2026-12-06. Este documento es la fuente de verdad para los agentes: si algo no está aquí, se pregunta antes de inventarlo.
+> Draft, 2026-12-06. This document is the source of truth for every agent: if something is not covered here, ask before inventing it.
 
-## 1. Qué es
+## 1. What it is
 
-The Boquerón Index (inspirado en el Big Mac Index de The Economist) es una web pública que recoge a diario precios reales de Málaga, guarda su histórico y lo enseña con mapas y gráficas para responder preguntas concretas:
+The Boquerón Index (inspired by *The Economist*'s Big Mac Index) is a public website that collects real prices in Málaga every day, keeps their history and shows them with maps and charts to answer concrete questions:
 
-- ¿Dónde reposto hoy más barato cerca de mí y cómo ha evolucionado el precio?
-- ¿A qué horas me sale más barato poner la lavadora hoy y mañana?
-- ¿Cuánto cuesta un piso turístico por barrio y cuántos hay?
-- ¿Cuánto ha subido la cesta de la compra y en qué supermercado sale más barata?
+- Where is the cheapest fuel near me today, and how has its price changed?
+- Which hours are cheapest to run the washing machine today and tomorrow?
+- How much does a tourist flat cost per neighborhood, and how many are there?
+- How much has the shopping basket gone up, and which supermarket is cheapest?
 
-No lleva IA dentro: la IA está en el proceso de desarrollo (ver §7).
+There is no AI inside the product: AI is part of the development process (see §7).
 
-## 2. Fuentes de datos
+## 2. Data sources
 
-| Categoría | Fuente prevista | Frecuencia | Riesgo |
+| Category | Planned source | Frequency | Risk |
 |---|---|---|---|
-| Carburantes | API REST abierta del Ministerio (precios por estación, filtrable por provincia; Málaga = 29) | Cada 30–60 min | Bajo |
-| Electricidad | API pública de Red Eléctrica (REData) para el PVPC por horas | Diaria (precio de mañana ~20:30) | Bajo |
-| Vivienda / turístico | Dataset de Inside Airbnb para Málaga + datos abiertos (Ayuntamiento de Málaga, Junta de Andalucía, INE) | Trimestral / mensual | Medio (son instantáneas, no series diarias) |
-| Supermercados | Webs y APIs no oficiales de las cadenas | Diaria | **Alto**: condiciones de uso, bloqueos y cambios de formato |
+| Fuel | Open REST API from the Spanish Ministry (prices per station, filterable by province; Málaga = 29) | Every 30–60 min | Low |
+| Electricity | Red Eléctrica public API (REData) for hourly PVPC prices | Daily (next day's prices around 20:30 Madrid time) | Low |
+| Housing / tourist rentals | Inside Airbnb dataset for Málaga + open data (Málaga City Council, Junta de Andalucía, INE) | Quarterly / monthly | Medium (snapshots, not daily series) |
+| Groceries | Supermarket chains' websites and unofficial APIs | Daily | **High**: terms of use, blocking and format changes |
 
-**Todas las fuentes se verifican en la semana 0** (URL, formato, licencia y límites) y el resultado se anota en `docs/sources/<fuente>.md`. Supermercados solo entra si el informe de viabilidad sale bien. Si no, se sustituye por una cesta más pequeña o por datos del IPC del INE para la provincia.
+**Every source is verified in week 0** (URL, format, license and rate limits) and the result is recorded in `docs/sources/<source_id>.md`. Groceries is only included if its feasibility report is positive. Otherwise it is replaced by a smaller basket or by INE's provincial CPI data.
 
-## 3. Arquitectura
+## 3. Architecture
 
 ```
-src/boqueron/core/        Contrato compartido (§4)
-src/boqueron/collectors/  Un subpaquete por fuente, todos con el mismo contrato
-src/boqueron/pipeline/    Programación de ejecuciones, reintentos y carga en la base de datos
-src/boqueron/api/         FastAPI: API pública de solo lectura (contrato en docs/api/openapi.yaml)
-web/                      Next.js: mapas, gráficas y páginas por categoría
-db/migrations/            Esquema SQL numerado
-infra/                    docker-compose para local; despliegue en GCP
-docs/                     Esta especificación, contrato de la API, decisiones (ADRs) y fichas de fuentes
+src/boqueron/core/        Shared contract (§4)
+src/boqueron/collectors/  One subpackage per source, all following the same contract
+src/boqueron/pipeline/    Scheduling, retries and loading into the database
+src/boqueron/api/         FastAPI: public read-only API (contract in docs/api/openapi.yaml)
+web/                      Next.js: maps, charts and one page per category
+db/migrations/            Numbered SQL schema migrations
+infra/                    docker-compose for local development; deployment on GCP
+docs/                     This spec, API contract, architecture decisions (ADRs) and source reports
 ```
 
-- **Base de datos**: PostgreSQL con PostGIS (mapas de gasolineras y barrios).
-- **Programación**: en local, un scheduler en un contenedor. En producción, Cloud Run Jobs + Cloud Scheduler (aprovecha tu experiencia con GCP).
-- **Datos en bruto**: cada respuesta original se guarda (en disco local o Cloud Storage) antes de parsear, para poder reprocesar si cambia el parser.
+- **Database**: PostgreSQL with PostGIS (maps of fuel stations and neighborhoods).
+- **Scheduling**: locally, a scheduler in a container. In production, Cloud Run Jobs + Cloud Scheduler.
+- **Raw data**: every original response is stored (local disk or Cloud Storage) before parsing, so it can be reprocessed if a parser changes.
 
-## 4. Contrato de los collectors
+## 4. Collector contract
 
-Es la pieza que permite que varios agentes trabajen en paralelo sin pisarse. Cada collector implementa:
+This is what allows several agents to work in parallel without stepping on each other. Every collector implements (see `src/boqueron/core/models.py`):
 
 ```python
 class Collector(Protocol):
-    source_id: str  # "carburantes", "pvpc", ...
+    source_id: str  # "fuel", "electricity", ...
 
-    def fetch(self) -> RawSnapshot: ...  # descarga y devuelve la respuesta original
+    def fetch(self) -> RawSnapshot: ...  # downloads and returns the original response
     def parse(self, raw: RawSnapshot) -> list[Observation]: ...
 ```
 
@@ -57,78 +57,79 @@ class Collector(Protocol):
 @dataclass
 class Observation:
     source_id: str
-    item_id: str  # id estable: estación, hora, anuncio, producto
+    item_id: str  # stable id: station, hour, listing, product
     item_name: str
-    category: str  # "gasolina95", "diesel", "kwh", "noche_turistico", ...
+    category: str  # "gasoline95", "diesel", "kwh", "tourist_night", ...
     price: Decimal
-    unit: str  # "EUR/l", "EUR/kWh", "EUR/noche", "EUR/kg"
+    unit: str  # "EUR/l", "EUR/kWh", "EUR/night", "EUR/kg"
     observed_at: datetime  # UTC
     location: Point | None
-    extra: dict  # campos propios de la fuente
+    extra: dict  # source-specific fields
 ```
 
-Reglas:
-- `parse` es una función pura: se testea con **respuestas grabadas** en `collectors/<fuente>/fixtures/`, sin red.
-- Ningún collector escribe en la base de datos. Eso lo hace solo `pipeline/`.
+Rules:
+- `parse` is a pure function: it is tested with **recorded responses** in `collectors/<source_id>/fixtures/`, with no network access.
+- No collector writes to the database. Only `pipeline/` does.
 
-## 5. Modelo de datos (mínimo)
+## 5. Data model (minimum)
 
-- `sources`: fuente, URL, licencia y última ejecución correcta.
-- `items`: lo que tiene precio (estación, producto, anuncio, hora), con su ubicación.
-- `observations`: `(item_id, category, price, unit, observed_at)`. Es la serie temporal.
-- `runs`: cada ejecución con su estado, duración, número de registros y error.
+- `sources`: source, URL and license.
+- `items`: anything with a price (station, product, listing, hour), with its location.
+- `observations`: `(item_id, category, price, unit, observed_at)`. The time series.
+- `runs`: every collector run with its status, duration, record count and error.
+- `areas`: Málaga districts and neighborhoods as polygons.
 
-## 6. Funcionalidades de la web (por prioridad)
+## 6. Website features (by priority)
 
-1. **Portada**: resumen del día ("gasolina 95 en Málaga: X €/l, −2 % en la semana"; "hora más barata de la luz hoy: 14:00").
-2. **Carburantes**: mapa de gasolineras con precio, filtro por combustible y la más barata cerca de mí, más un histórico por estación.
-3. **Luz**: curva de precios de hoy y mañana con las horas baratas resaltadas, y la evolución mensual.
-4. **Vivienda**: mapa por barrios de pisos turísticos (número y precio medio) y su evolución entre instantáneas.
-5. **Supermercados** (si es viable): evolución de una cesta fija, comparativa entre cadenas y detección de "reduflación" (mismo precio, menos cantidad).
-6. **API pública** documentada y descarga de datos en CSV.
+1. **Home**: daily summary ("Gasoline 95 in Málaga: X €/l, −2% this week"; "Cheapest electricity hour today: 14:00").
+2. **Fuel**: map of stations with prices, fuel-type filter and the cheapest one near me, plus price history per station.
+3. **Electricity**: today's and tomorrow's price curve with the cheapest hours highlighted, and the monthly trend.
+4. **Housing**: neighborhood map of tourist flats (count and median price) and how it changes between snapshots.
+5. **Groceries** (if feasible): evolution of a fixed basket, comparison between chains and shrinkflation detection (same price, smaller quantity).
+6. **Public API**, documented, with CSV downloads.
 
-## 7. Cómo se construye: orquestación de agentes
+## 7. How it is built: agent orchestration
 
-**Tu papel es de tech lead**: escribes la especificación y los contratos, repartes tareas, revisas cada PR e integras.
+**The tech lead (human)** writes the spec and the contracts, splits the work, reviews every PR and integrates.
 
-**Reglas para los agentes** (irán en `CLAUDE.md`):
-- Una tarea = una rama = un worktree = una PR pequeña.
-- No se toca nada fuera del directorio asignado sin preguntar.
-- Toda PR lleva tests que pasan en CI y explica qué se ha decidido y por qué.
-- Si la especificación no cubre algo, se para y se pregunta.
+**Agent rules** (in `CLAUDE.md`):
+- One task = one branch = one worktree = one small PR.
+- Nothing outside the assigned directory is touched without asking.
+- Every PR includes tests that pass CI and explains what was decided and why.
+- If the spec does not cover something, stop and ask.
+- Everything in the repository is written in English.
 
-### Oleadas de trabajo
+### Work waves
 
-**Semana 0–1 · Cimientos** (tú, con ayuda de un agente)
-- Esqueleto del monorepo, CI, docker-compose, `CLAUDE.md`.
-- Contrato de collectors (§4), esquema de base de datos (§5) y contrato OpenAPI de la API.
-- En paralelo, investigación de cada fuente (un agente por fuente) → `docs/sources/*.md`.
+**Weeks 0–1 · Foundations** (tech lead, helped by an agent)
+- Monorepo skeleton, CI, docker-compose, `CLAUDE.md`.
+- Collector contract (§4), database schema (§5) and OpenAPI contract.
+- In parallel, research on each source (one agent per source) → `docs/sources/*.md`.
 
-**Semana 1–2 · Primera oleada en paralelo** (6 agentes, uno por worktree)
-1. Collector de carburantes
-2. Collector de PVPC (luz)
-3. Collector de vivienda (carga de las instantáneas)
-4. Collector de supermercados, o su alternativa si no es viable
-5. API FastAPI con los endpoints del contrato
-6. Web Next.js con datos simulados a partir del contrato OpenAPI
+**Weeks 1–2 · First parallel wave** (6 agents, one worktree each)
+1. Fuel collector
+2. Electricity (PVPC) collector
+3. Housing collector (snapshot loading)
+4. Groceries collector, or its replacement if not feasible
+5. FastAPI API implementing the contract endpoints
+6. Next.js website using mock data generated from the OpenAPI contract
 
-**Semana 2–3 · Segunda oleada**
-- Pipeline: scheduler, reintentos, registro de `runs` y alertas si una fuente falla.
-- Analítica: variaciones, mínimos y máximos, detección de reduflación.
-- Páginas de la web conectadas a la API real: mapa, curvas y portada.
-- Un agente revisor que repasa cada PR antes de tu revisión.
+**Weeks 2–3 · Second wave**
+- Pipeline: scheduler, retries, `runs` logging and alerts when a source fails.
+- Analytics: changes, minimums and maximums, shrinkflation detection.
+- Website pages wired to the real API: map, curves and home page.
+- A reviewer agent that checks every PR before the tech lead's review.
 
-**Semana 4 · Producción y portfolio**
-- Despliegue en GCP, dominio y monitorización básica.
-- README con capturas, decisiones de arquitectura y la sección "Cómo lo construí con agentes".
-- Artículo técnico.
+**Week 4 · Production and portfolio**
+- Deployment on GCP, domain and basic monitoring.
+- README with screenshots, architecture decisions and a "How I built it with agents" section.
+- Technical blog post.
 
-## 8. Fuera de alcance (v1)
+## 8. Out of scope (v1)
 
-Cuentas de usuario, notificaciones, apps móviles, provincias distintas de Málaga y predicciones de precios.
+User accounts, notifications, mobile apps, provinces other than Málaga and price forecasting.
 
-## 9. Preguntas abiertas
+## 9. Open questions
 
-- ¿Qué productos forman la cesta fija de supermercado? (Propuesta: unos 20 básicos con marca blanca.)
-- ¿Dominio y nombre del proyecto?
-- ¿Repositorio público desde el primer día? (Recomendado: sí; el historial de PRs es parte del portfolio.)
+- Which products make up the fixed grocery basket? (Proposal: about 20 store-brand staples.)
+- Domain name.
