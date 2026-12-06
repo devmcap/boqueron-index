@@ -33,10 +33,45 @@ terms analysis only partly:
 - **Mercadona** – the blocker is not the terms but robots.txt (`Disallow: /api`). CLAUDE.md rule 6
   requires respecting robots.txt, and a non-commercial purpose does not change that.
 
-Conditions that apply to every included chain: one request per category page per day (about
-10–15 requests per chain per day for the basket), honest User-Agent, no cookies or postcode
-tricks to defeat anything, stop immediately on any 403/challenge/captcha, show the chain name
-and a link to the product page next to each price, and remove a chain on request.
+Conditions that apply to every included chain (tech lead decisions of 2026-12-06):
+
+- **Frequency: one run every ~15 minutes per chain** (96 runs a day), not once a day and not
+  every minute. Each run fetches the chain's basket pages once, so the volume per chain is
+  `pages × 96`:
+
+  | Chain | Pages per run | Requests per day | Approx. transfer per day |
+  |---|---|---|---|
+  | Dia | ~12 category pages | ~1,150 | ~200 MB (171 KB/page) |
+  | Aldi | ~20 product pages | ~1,920 | ~350 MB (184 KB/page) |
+  | Eroski | ~12 category pages | ~1,150 | ~1.5 GB (1.3 MB/page) |
+
+  The figures assume the page counts in the [Recommendation](#recommendation) and the fixture
+  sizes; they grow if the basket needs more pages.
+- **Jitter**: start each run at a random offset (e.g. 0–5 minutes) instead of on exact clock
+  marks (:00, :15, :30, :45), and space the requests within a run (a few seconds apart, in a
+  shuffled order), so the load does not arrive as a synchronised burst.
+- **Backoff and alerting on errors**: on timeouts or 5xx responses, retry with exponential
+  backoff a small number of times; if a run still fails, record it in `runs` and raise an alert.
+- **On any 403, challenge or captcha** the collector stops that run, backs off (skips the
+  chain for an increasing period), records the failure in `runs` and alerts. It does **not**
+  try to get past the protection: no header or fingerprint spoofing, no rotating IPs or
+  proxies, no captcha solving, no headless-browser tricks, no cookie or postcode tricks.
+  Evasion is out of scope for this project's agents; a blocked chain falls back to INE CPI
+  until a human decides what to do.
+- **Honest User-Agent** (`BoqueronIndex/0.1 (+https://github.com/devmcap/boqueron-index)`).
+- **Link to the source**: the site shows the chain name and a link to the source product
+  page next to every price (confirmed by the tech lead), so every `Observation.extra` must
+  carry the product `url`.
+- **De-duplication**: prices typically change at most once a day (promotions start and end on
+  day boundaries), so with 15-minute sampling almost every observation repeats the previous
+  one. Store a new observation only when the price (or pack size, unit price or promo flag)
+  changes, and keep the last-seen time in the run log; or leave the decision to the pipeline,
+  which must then de-duplicate before loading. Either way the series should not hold 96
+  identical rows per product per day.
+- Remove a chain on request.
+
+Note: `docs/spec.md` still lists the groceries frequency as "Daily"; it should be updated to
+match this decision.
 
 ### Verdict in one table
 
@@ -59,16 +94,22 @@ automated client and must be read by a human (see [Open questions](#open-questio
 
 ## Recommendation
 
-1. **Collect Dia, Aldi and Eroski daily** for the 20-product basket below, under the conditions
-   in the tech lead decision. Suggested approach per chain for the next wave:
-   - **Dia**: fetch ~12 category pages (milk, eggs, oils, rice, pasta, …) once a day and read the
-     embedded product JSON; pin one `object_id` per basket item. Best data quality (price, unit
-     price, unit, promo flag).
-   - **Aldi**: fetch the ~20 pinned product pages once a day and read the JSON-LD `offers.price`
-     plus `salesUnit`; compute EUR/kg or EUR/l from `salesUnit`.
-   - **Eroski**: fetch ~12 category pages once a day and parse the product tiles (name, "Ahora
-     X €", "1 LITRO A Y €"). Most fragile parser; stop on the first captcha.
-   - Respect each page's own pagination limits in robots.txt (Dia: up to `pag-5`).
+1. **Collect Dia, Aldi and Eroski every ~15 minutes (with jitter)** for the 20-product basket
+   below, under the conditions in the tech lead decision (backoff, `runs` record and alert on
+   errors or blocks; no evasion; `extra.url` on every observation; de-duplicate unchanged
+   prices). Suggested approach per chain for the next wave:
+   - **Dia**: fetch ~12 category pages (milk, eggs, oils, rice, pasta, …) per run (~1,150
+     requests a day) and read the embedded product JSON; pin one `object_id` per basket item.
+     Best data quality (price, unit price, unit, promo flag).
+   - **Aldi**: fetch the ~20 pinned product pages per run (~1,920 requests a day) and read the
+     JSON-LD `offers.price` plus `salesUnit`; compute EUR/kg or EUR/l from `salesUnit`. Aldi
+     publishes `validFrom`/`validUntil`, so most runs will see an unchanged price.
+   - **Eroski**: fetch ~12 category pages per run (~1,150 requests, ~1.5 GB a day because pages
+     are 1.3 MB) and parse the product tiles (name, "Ahora X €", "1 LITRO A Y €"). Most fragile
+     parser and the heaviest load; it is the first candidate for a lower frequency if the
+     volume becomes a problem. Back off and alert on the first captcha.
+   - Dia's robots.txt disallows pagination beyond `pag-5`; the basket's category pages should
+     not need more.
 2. **Lidl**: optional "offers of the week" feed, not part of the basket, because prices exist only
    for leaflet items with a start/end date.
 3. **Mercadona: not included.** Its prices are only reachable through `/api`, disallowed in
@@ -225,8 +266,10 @@ milk, eggs, olive oil) if the project later shows national product-level CPI as 
   - Legal background (not legal advice): prices are facts, but EU/Spanish law protects
     databases against repeated, systematic extraction of even insubstantial parts
     (Directive 96/9/EC art. 7(5); Spanish LPI art. 133), and terms of use can bind as a contract
-    where database rights do not apply (CJEU C-30/14 *Ryanair v PR Aviation*). Daily automated
-    collection for a public comparison site is exactly the pattern those rules target.
+    where database rights do not apply (CJEU C-30/14 *Ryanair v PR Aviation*). Frequent
+    automated collection for a public comparison site is exactly the pattern those rules
+    target, and 15-minute sampling makes the extraction more "repeated and systematic" than a
+    daily read would.
   - **INE (fallback)**: statistical information is reusable under **CC BY 4.0**, with attribution
     ("Elaboración propia con datos extraídos del sitio web del INE: www.ine.es") and the date of
     last update; it must not suggest INE endorses the project. See
@@ -240,7 +283,8 @@ milk, eggs, olive oil) if the project later shows national product-level CPI as 
 
 ## Data
 
-- **Update frequency**: retailers: prices change daily/weekly (promotions). INE: monthly.
+- **Update frequency**: retailers: prices change at most daily, often weekly (promotions);
+  collected every ~15 minutes and de-duplicated (see the tech lead decision). INE: monthly.
 - **Available history**: retailers: none (current price only). INE: series start in 2002
   (ECOICOP v2 back-cast); `nult=N` returns the last N periods.
 - **Useful fields** and mapping to `Observation` (INE: see its section). For all chains,
