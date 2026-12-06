@@ -1,0 +1,19 @@
+{"COD":"IPC313868", "Nombre":"Málaga. Alimentos. Índice. ", "T3_Unidad":"Índice", "T3_Escala":" ", "MetaData":[{"Id":30, "T3_Variable":"Provincias", "Nombre":"Málaga", "Codigo":"29"}
+,{"Id":304105, "T3_Variable":"Subgrupos ECOICOP", "Nombre":"Alimentos", "Codigo":"01.1"}
+,{"Id":83, "T3_Variable":"Índices y Tasas", "Nombre":"Índice", "Codigo":"0"}
+]
+, "Data":[{"Fecha":"2025-10-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M10", "Anyo":2025, "Valor":100.638}
+,{"Fecha":"2025-11-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M11", "Anyo":2025, "Valor":101.261}
+,{"Fecha":"2025-12-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M12", "Anyo":2025, "Valor":101.294}
+,{"Fecha":"2026-01-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M01", "Anyo":2026, "Valor":102.006}
+,{"Fecha":"2026-02-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M02", "Anyo":2026, "Valor":102.715}
+,{"Fecha":"2026-03-01T00:00:00.000+01:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M03", "Anyo":2026, "Valor":102.346}
+,{"Fecha":"2026-04-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M04", "Anyo":2026, "Valor":102.935}
+,{"Fecha":"2026-05-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M05", "Anyo":2026, "Valor":102.968}
+,{"Fecha":"2026-06-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M06", "Anyo":2026, "Valor":103.07}
+,{"Fecha":"2026-07-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M07", "Anyo":2026, "Valor":102.133}
+,{"Fecha":"2026-08-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M08", "Anyo":2026, "Valor":102.277}
+,{"Fecha":"2026-09-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M09", "Anyo":2026, "Valor":102.157}
+,{"Fecha":"2026-10-01T00:00:00.000+02:00", "T3_TipoDato":"Definitivo", "T3_Periodo":"M10", "Anyo":2026, "Valor":103.527}
+]
+}
