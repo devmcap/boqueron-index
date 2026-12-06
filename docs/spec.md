@@ -1,10 +1,10 @@
-# Observatorio de Precios de Málaga — Especificación v0.1
+# The Boquerón Index — Especificación v0.1
 
 > Borrador del 2026-12-06. Este documento es la fuente de verdad para los agentes: si algo no está aquí, se pregunta antes de inventarlo.
 
 ## 1. Qué es
 
-Una web pública que recoge a diario precios reales de Málaga, guarda su histórico y lo enseña con mapas y gráficas para responder preguntas concretas:
+The Boquerón Index (inspirado en el Big Mac Index de The Economist) es una web pública que recoge a diario precios reales de Málaga, guarda su histórico y lo enseña con mapas y gráficas para responder preguntas concretas:
 
 - ¿Dónde reposto hoy más barato cerca de mí y cómo ha evolucionado el precio?
 - ¿A qué horas me sale más barato poner la lavadora hoy y mañana?
