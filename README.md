@@ -10,11 +10,11 @@ Inspired by *The Economist*'s Big Mac Index, The Boquerón Index tracks real pri
 
 - ⛽ Where is the cheapest fuel near me today, and how has it changed?
 - ⚡ Which hours are cheapest to run the washing machine today and tomorrow?
-- 🏠 How many tourist flats are there per neighbourhood, and what do they cost?
+- 🏠 How many tourist flats are there per neighborhood, and what do they cost?
 - 🛒 How much has the shopping basket gone up, and which supermarket is cheapest?
 
 ## Built by one developer leading AI agents
 
 There is no AI inside the product. AI is in the **process**: one developer acting as tech lead, writing the spec, splitting the work and reviewing every pull request from coding agents working in parallel. The spec, the agent rules and the PR history are all part of this repo.
 
-> 🚧 Work in progress. Spec (in Spanish): [docs/spec.md](docs/spec.md)
+> 🚧 Work in progress. Spec: [docs/spec.md](docs/spec.md)

@@ -1,37 +1,37 @@
-# Fuente: <nombre>
+# Source: <name>
 
-> Ficha que rellena el agente investigador de cada fuente. Copia este fichero como `docs/sources/<source_id>.md`.
+> Report filled in by the research agent for each source. Copy this file to `docs/sources/<source_id>.md`.
 
-## Resumen
+## Summary
 
 - **source_id**:
-- **Categoría**: carburantes | electricidad | vivienda | supermercados
-- **Veredicto**: ✅ viable | ⚠️ viable con condiciones | ❌ descartada
-- **Motivo del veredicto** (una frase):
+- **Category**: fuel | electricity | housing | groceries
+- **Verdict**: ✅ feasible | ⚠️ feasible with conditions | ❌ rejected
+- **Reason for the verdict** (one sentence):
 
-## Acceso
+## Access
 
 - **URL / endpoint**:
-- **Tipo**: API oficial | datos abiertos (descarga) | API no oficial | scraping de HTML
-- **Autenticación** (¿hace falta clave?, ¿cómo se pide?):
-- **Formato** (JSON, CSV, XML...) y ejemplo mínimo de respuesta:
-- **Cómo filtrar a Málaga** (provincia, municipio, coordenadas...):
+- **Type**: official API | open data (download) | unofficial API | HTML scraping
+- **Authentication** (is a key needed? how is it requested?):
+- **Format** (JSON, CSV, XML...) and a minimal response example:
+- **How to filter to Málaga** (province, municipality, coordinates...):
 
-## Condiciones
+## Terms
 
-- **Licencia o condiciones de uso** (enlace y cita literal de lo relevante):
-- **robots.txt** (si aplica):
-- **Límites de peticiones**:
-- **Atribución obligatoria**:
+- **License or terms of use** (link and verbatim quote of the relevant part):
+- **robots.txt** (if applicable):
+- **Rate limits**:
+- **Required attribution**:
 
-## Datos
+## Data
 
-- **Frecuencia de actualización**:
-- **Histórico disponible** (¿se puede descargar el pasado?):
-- **Campos útiles** y cómo se mapean a `Observation` (item_id, category, price, unit, observed_at, location):
-- **Problemas conocidos** (huecos, cambios de formato, datos raros):
+- **Update frequency**:
+- **Available history** (can past data be downloaded?):
+- **Useful fields** and how they map to `Observation` (item_id, category, price, unit, observed_at, location):
+- **Known issues** (gaps, format changes, odd values):
 
-## Prueba
+## Verification
 
-- Comando o script usado para comprobarlo y fecha de la comprobación.
-- Respuesta real guardada como fixture en: `src/boqueron/collectors/<source_id>/fixtures/`
+- Command or script used to check it, and the date of the check.
+- Real response saved as a fixture in: `src/boqueron/collectors/<source_id>/fixtures/`

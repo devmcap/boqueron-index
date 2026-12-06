@@ -1,8 +1,8 @@
-"""Contrato común de todos los collectors.
+"""Shared contract for every collector.
 
-Este fichero es la frontera entre los collectors y el resto del sistema.
-Cambiarlo afecta a todos los agentes que trabajan en paralelo: cualquier
-modificación necesita la aprobación del tech lead (ver CLAUDE.md).
+This module is the boundary between the collectors and the rest of the system.
+Changing it affects every agent working in parallel: any modification needs the
+tech lead's approval (see CLAUDE.md).
 """
 
 from __future__ import annotations
@@ -15,23 +15,23 @@ from typing import Any, Protocol, runtime_checkable
 
 @dataclass(frozen=True, slots=True)
 class Point:
-    """Coordenadas WGS84 (las de cualquier GPS o Google Maps)."""
+    """WGS84 coordinates (the ones any GPS or Google Maps uses)."""
 
     lat: float
     lon: float
 
     def __post_init__(self) -> None:
         if not -90 <= self.lat <= 90:
-            raise ValueError(f"Latitud fuera de rango: {self.lat}")
+            raise ValueError(f"Latitude out of range: {self.lat}")
         if not -180 <= self.lon <= 180:
-            raise ValueError(f"Longitud fuera de rango: {self.lon}")
+            raise ValueError(f"Longitude out of range: {self.lon}")
 
 
 @dataclass(frozen=True, slots=True)
 class RawSnapshot:
-    """Respuesta original de una fuente, tal cual llegó.
+    """Original response from a source, exactly as it arrived.
 
-    Se guarda siempre antes de parsear, para poder reprocesarla si el parser cambia.
+    It is always stored before parsing, so it can be reprocessed if the parser changes.
     """
 
     source_id: str
@@ -46,7 +46,7 @@ class RawSnapshot:
 
 @dataclass(frozen=True, slots=True)
 class Observation:
-    """Un precio observado de un elemento en un momento concreto."""
+    """A price observed for one item at a specific moment."""
 
     source_id: str
     item_id: str
@@ -61,21 +61,21 @@ class Observation:
     def __post_init__(self) -> None:
         _require_utc(self.observed_at, "observed_at")
         if not isinstance(self.price, Decimal):
-            raise TypeError("price debe ser Decimal, nunca float (evita errores de redondeo)")
+            raise TypeError("price must be a Decimal, never a float (avoids rounding errors)")
         if self.price < 0:
-            raise ValueError(f"Precio negativo: {self.price}")
+            raise ValueError(f"Negative price: {self.price}")
         for name in ("source_id", "item_id", "category", "unit"):
             if not getattr(self, name):
-                raise ValueError(f"{name} no puede estar vacío")
+                raise ValueError(f"{name} cannot be empty")
 
 
 @runtime_checkable
 class Collector(Protocol):
-    """Lo que implementa cada fuente de datos.
+    """What every data source implements.
 
-    - `fetch` es la única parte que usa la red.
-    - `parse` es pura: misma entrada, misma salida. Se testea con fixtures grabadas.
-    - Ningún collector escribe en la base de datos; de eso se encarga `pipeline`.
+    - `fetch` is the only part that touches the network.
+    - `parse` is pure: same input, same output. It is tested with recorded fixtures.
+    - No collector writes to the database; that is the pipeline's job.
     """
 
     source_id: str
@@ -87,4 +87,4 @@ class Collector(Protocol):
 
 def _require_utc(value: datetime, name: str) -> None:
     if value.tzinfo is None or value.utcoffset() is None or value.utcoffset().total_seconds() != 0:
-        raise ValueError(f"{name} debe ser un datetime en UTC con zona horaria")
+        raise ValueError(f"{name} must be a timezone-aware UTC datetime")

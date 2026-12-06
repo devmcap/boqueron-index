@@ -1,16 +1,16 @@
-# Entorno local. Arranca con:  docker compose -f infra/docker-compose.yml up -d
+# Local environment. Start it with:  docker compose -f infra/docker-compose.yml up -d
 services:
   db:
     image: postgis/postgis:17-3.5
     environment:
       POSTGRES_DB: boqueron
       POSTGRES_USER: boqueron
-      POSTGRES_PASSWORD: boqueron   # solo para desarrollo local
+      POSTGRES_PASSWORD: boqueron   # local development only
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Se aplican solo la primera vez que se crea el volumen.
+      # Applied only the first time the volume is created.
       - ../db/migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U boqueron -d boqueron"]
