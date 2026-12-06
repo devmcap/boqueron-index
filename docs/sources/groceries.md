@@ -8,22 +8,49 @@
 
 - **source_id**: `groceries`
 - **Category**: groceries
-- **Verdict**: ❌ rejected for daily per-chain prices (for now) → ✅ fallback: INE provincial CPI for Málaga (food subgroup)
-- **Reason for the verdict** (one sentence): every chain either blocks an honest client (Cloudflare or Akamai 403), disallows the price endpoints in robots.txt, hides prices behind store selection or login, or has terms of use that forbid reusing its content in a public, derived service; none offers an official API or open data, so no chain can be scraped daily in a way that is both legal and robust without written permission.
+- **Verdict**: ⚠️ feasible with conditions for **Dia, Aldi and Eroski** (plus Lidl for
+  weekly offers only); ❌ **Mercadona** (only reachable through a path disallowed in robots.txt);
+  ✅ INE provincial CPI for Málaga kept as the official complement and fallback.
+- **Reason for the verdict** (one sentence): Dia, Aldi and Eroski serve prices, pack sizes and
+  (Dia, Eroski) unit prices in public, robots-allowed pages that an honest client can read, and
+  the tech lead has decided to accept the terms-of-use risk because the project is a
+  non-commercial hobby/portfolio site; Mercadona only exposes prices through `/api`, which its
+  robots.txt disallows, so it stays out.
+
+### Tech lead decision (2026-12-06)
+
+The project is **non-commercial** (a hobby and portfolio site, no ads, no revenue). On that
+basis the tech lead asked to collect Mercadona, Eroski, Aldi, Lidl and Dia. This changes the
+terms analysis only partly:
+
+- **Lidl** (prohibits reproduction "con fines comerciales") – non-commercial use is outside the
+  prohibition as written.
+- **Aldi** (use "siempre con fines privados", no commercial use) and **Dia** (no copying "con
+  fines públicos o comerciales", per snippet) – the non-commercial part is met; a *public*
+  website still sits uneasily with "privados"/"públicos". Risk accepted by the tech lead.
+- **Eroski** forbids "crear nuevos productos o servicios derivados de la información obtenida"
+  regardless of commercial purpose. Risk accepted by the tech lead; it is the clearest conflict.
+- **Mercadona** – the blocker is not the terms but robots.txt (`Disallow: /api`). CLAUDE.md rule 6
+  requires respecting robots.txt, and a non-commercial purpose does not change that.
+
+Conditions that apply to every included chain: one request per category page per day (about
+10–15 requests per chain per day for the basket), honest User-Agent, no cookies or postcode
+tricks to defeat anything, stop immediately on any 403/challenge/captcha, show the chain name
+and a link to the product page next to each price, and remove a chain on request.
 
 ### Verdict in one table
 
 | Chain | Online prices for Málaga | How prices are served | robots.txt (relevant paths) | Terms on reuse / automation | Anti-bot observed | Unit price + pack size | Risk | Include? |
 |---|---|---|---|---|---|---|---|---|
-| **Mercadona** | Yes, the shop asks for a postcode and assigns a warehouse | Unofficial JSON API (`tienda.mercadona.es/api/...`) behind a JS single-page app; the HTML shell (2 KB) has no prices | `Disallow: /api`, `Disallow: /` (only `/`, `/product`, `/sitemap.xml` allowed) | Not readable: `info.mercadona.es` legal pages return 403 to automated clients | Akamai Bot Manager (`_abck`, `bm_sz` cookies); `info.mercadona.es` 403 | Yes in the app (bulk price per kg/l and size) | High | ❌ API explicitly disallowed |
-| **Carrefour** | Yes, depends on postcode/store (`/supermercado/CambioCentro`) | HTML + internal JSON (`/cloud-api/...`) | Catalogue pages allowed; `/supermercado/ajax/*`, `/buscador/`, `/browse/*`, sort/filter params disallowed | Not readable: `/aviso-legal/mas-info` returns 403 | **Cloudflare challenge: 403 on `/supermercado` for an honest UA** | Yes (`€/kg`, `€/l`) | High | ❌ blocked |
-| **Dia** | Yes; assortment adapts to postcode ("¿Sabes que podemos adaptar nuestro surtido a tu código postal?"), price default shown without one | Server-side rendered HTML with embedded JSON: `prices.price`, `prices.price_per_unit`, `prices.measure_unit` (e.g. `"price":2.99,"price_per_unit":9.97,"measure_unit":"KILO"`) | Category pages allowed; `/products/`, `*/search?*`, `*?filters=*`, `*?sort=*`, `*/pag-*` (beyond page 5) **and `/l/aviso-legal` itself** disallowed | Per search-engine snippet of `dia.es/l/aviso-legal`: "queda prohibido modificar, copiar, reproducir…" content for public or commercial purposes without written authorisation (page not fetched: disallowed by robots.txt) | Akamai Bot Manager cookies, but pages served (200) | **Yes** (price, price per unit, unit; pack size in the name, e.g. "300 g") | Medium-high | ⚠️ technically the best candidate; only with written permission |
-| **Lidl** | No real grocery shop online: lidl.es sells non-food/bazaar; fresh categories are editorial, no grocery prices | HTML | Mostly allowed (`*search?q=*`, `*?offset=*`, `*sort=*` disallowed) | Clause 3: "Quedan expresamente prohibidas la reproducción, la distribución y la comunicación pública de la totalidad o parte de los contenidos de esta página web, con fines comerciales sin la autorización de LIDL" | Myra Cloud (served 200) | n/a for groceries | n/a | ❌ no data |
-| **Aldi** | Partially: product sheets with prices "válidos para la península", no postcode, no online shop | HTML | Mostly allowed (`/*?*filters` disallowed) | Clause 3.4: "El uso de esta página web será siempre con fines privados … no podrá, de ningún modo explotarse, reproducirse, distribuirse, modificarse o usarse con fines comerciales"; clause 5.2: contents "no podrán ser descargados, copiados, reproducidos, distribuidos … sin el previo consentimiento por escrito de ALDI" | None observed (200) | Not confirmed | Medium | ❌ terms ("fines privados") + incomplete catalogue |
-| **Eroski** | Unclear: delivery/pickup selector; Eroski has little presence in Málaga | HTML (prices not in the server-rendered home page) | `*/?zipCode`, `*/search/results/?q=`, `/*?filter=` disallowed | Clause 6: "no puede copiar, modificar, distribuir, transmitir, reproducir, publicar, ceder, vender … crear nuevos productos o servicios derivados de la información obtenida"; "Únicamente queda autorizada la visualización y carga para el uso personal y no comercial del usuario" | Google front end; captcha widgets present in the page | Not confirmed | High | ❌ terms explicitly forbid derived services |
-| **Alcampo** | Unclear: "elegir tu tienda" requires a delivery location; full catalogue partly behind login | Ocado-style SPA with JSON state; prices empty in the server-rendered page | Catalogue allowed; `/basket`, `/delivery`, `/checkout`, `sortBy` disallowed | Clause 4.1: use only "para su exclusivo uso personal y sin ningún fin comercial, no pudiendo, en consecuencia, distribuir, modificar, transmitir, reenviar o usar en forma alguna dichos contenidos"; clause 6.5: "no puede copiar, … publicar, ceder, vender … crear nuevos productos o servicios derivados de la información obtenida" | CloudFront; captcha strings in page | Yes (unitPrice field) | High | ❌ terms explicitly forbid derived services |
+| **Mercadona** | Yes, the shop asks for a postcode and assigns a warehouse | Unofficial JSON API (`tienda.mercadona.es/api/...`) behind a JS single-page app. Product pages (allowed, listed in the sitemap with 4,461 products) return a 2 KB shell with only the product name in `<title>`/`og:title`, **no price** | `Disallow: /api`, `Disallow: /` (only `/`, `/product`, `/sitemap.xml` allowed) | Not readable: `info.mercadona.es` legal pages return 403 to automated clients | Akamai Bot Manager (`_abck`, `bm_sz` cookies); `info.mercadona.es` 403 | Yes in the app (bulk price per kg/l and size) | High | ❌ prices only via disallowed `/api` |
+| **Carrefour** | Yes, depends on postcode/store (`/supermercado/CambioCentro`) | HTML + internal JSON (`/cloud-api/...`) | Catalogue pages allowed; `/supermercado/ajax/*`, `/buscador/`, `/browse/*`, sort/filter params disallowed | Not readable: `/aviso-legal/mas-info` returns 403 | **Cloudflare challenge: 403 on `/supermercado` for an honest UA** | Yes (`€/kg`, `€/l`) | High | ❌ blocked (not requested) |
+| **Dia** | Yes; assortment adapts to postcode ("¿Sabes que podemos adaptar nuestro surtido a tu código postal?"), default prices shown without one | Server-side rendered category pages (`/<section>/<category>/c/L<id>`) with embedded JSON per product: `object_id`, `display_name`, `prices.price`, `prices.price_per_unit`, `prices.measure_unit`, `prices.is_promo_price`, `prices.strikethrough_price` | Category and product (`/p/<id>`) pages allowed; `/products/`, `*/search?*`, `*?filters=*`, `*?sort=*`, `*/pag-*` (beyond page 5) and `/l/aviso-legal` disallowed | Per search-engine snippet of `dia.es/l/aviso-legal`: "queda prohibido modificar, copiar, reproducir…" content for public or commercial purposes without written authorisation | Akamai Bot Manager cookies, but pages served (200) | **Yes** (e.g. "Leche semidesnatada Dia Láctea 1 L", `price` 0.83, `price_per_unit` 0.83, `LITRO`) | Medium | ⚠️ **include** – best source |
+| **Lidl** | Only for products in the current weekly leaflet (national prices); ~944 food product pages in the sitemap, most without a current price | Nuxt SSR payload (serialized, not plain JSON) with `price`, `packaging` ("1l / l"), `startDate`/`endDate` of the offer; JSON-LD `Offer` has no price | Product pages `/p/<slug>/p<id>` allowed | Clause 3: "Quedan expresamente prohibidas la reproducción, la distribución y la comunicación pública de la totalidad o parte de los contenidos de esta página web, con fines comerciales sin la autorización de LIDL" | Myra Cloud (served 200) | Partly (`packaging` text) | Medium | ⚠️ **offers only**: cannot price a fixed basket |
+| **Aldi** | National "Península" prices, no postcode, no online shop | Product pages `/producto/<slug>-<id>.html` with schema.org JSON-LD `Product` → `offers.price`, plus embedded JSON with `salesUnit` ("1 l unidad") and `currentPrice.priceValue` with `validFrom`/`validUntil` | Product pages allowed; product sitemap lists 3,070 products | Clause 3.4: "El uso de esta página web será siempre con fines privados … no podrá, de ningún modo explotarse, reproducirse, distribuirse, modificarse o usarse con fines comerciales"; clause 5.2: contents "no podrán ser descargados, copiados, reproducidos, distribuidos … sin el previo consentimiento por escrito de ALDI" | None observed (200) | Pack size yes (`salesUnit`); unit price must be computed | Medium | ⚠️ **include** – one request per product |
+| **Eroski** | Online shop prices for a default store; Eroski has very few stores in Málaga, so prices are not local | Server-rendered HTML category pages (`/es/supermercado/<id>-<slug>/...`), price as text ("Ahora 1,45 €") and unit price as text ("1 LITRO A 0,97 €"); no embedded JSON | Category pages allowed and listed in the sitemap; `*/?zipCode`, `*/search/results/?q=`, `/*?filter=` disallowed | Clause 6: "no puede copiar, modificar, distribuir, transmitir, reproducir, publicar, ceder, vender … crear nuevos productos o servicios derivados de la información obtenida"; "Únicamente queda autorizada la visualización y carga para el uso personal y no comercial del usuario" | reCAPTCHA Enterprise WAF script in the page (`captchaWaf`, `waf=session`), not triggered; pages are heavy (1.3 MB) | **Yes** (text) | High | ⚠️ **include with caution** – terms conflict, fragile HTML |
+| **Alcampo** | Unclear: "elegir tu tienda" requires a delivery location; full catalogue partly behind login | Ocado-style SPA with JSON state; prices empty in the server-rendered page | Catalogue allowed; `/basket`, `/delivery`, `/checkout`, `sortBy` disallowed | Clause 4.1: use only "para su exclusivo uso personal y sin ningún fin comercial, no pudiendo, en consecuencia, distribuir, modificar, transmitir, reenviar o usar en forma alguna dichos contenidos"; clause 6.5: "no puede copiar, … publicar, ceder, vender … crear nuevos productos o servicios derivados de la información obtenida" | CloudFront; captcha strings in page | Yes (unitPrice field) | High | ❌ not requested |
 | **Covirán** | No: catalogue ("1279 productos encontrados") without prices; no online shop found | HTML | `/api/` disallowed | Section 6: reproduction and distribution "expresamente prohibidas" without Covirán's authorisation | None observed | No prices | n/a | ❌ no data |
-| **Supersol** | Could not verify | n/a | `www.supersol.es` failed: TLS certificate is for another host (`av2391873.avantys.com`) | n/a | n/a | n/a | n/a | ❌ no usable site (ownership/rebrand status unverified) |
+| **Supersol** | Could not verify | n/a | `www.supersol.es` failed: TLS certificate is for another host (`av2391873.avantys.com`) | n/a | n/a | n/a | n/a | ❌ no usable site |
 | **El Corte Inglés Supermercado** | Probably (store/postcode based) | Unknown | **Even `robots.txt` returns 403** | Not readable (403) | **Akamai: 403 "Access Denied" for every request** | Unknown | High | ❌ blocked |
 
 Terms quotes for Lidl, Aldi, Eroski, Alcampo and Covirán come from the pages listed in
@@ -32,22 +59,29 @@ automated client and must be read by a human (see [Open questions](#open-questio
 
 ## Recommendation
 
-1. **Do not build daily scrapers for any chain in wave 1.** The two chains that matter most in
-   Málaga by market share (Mercadona and Carrefour) are the ones most clearly closed: Mercadona
-   disallows `/api` in robots.txt and Carrefour serves a Cloudflare challenge to an honest client.
-   Getting past either would require disguising the client, which CLAUDE.md rule 6 forbids.
-2. **Ship the fallback the spec already names: INE provincial CPI for Málaga** (official, CC BY 4.0,
-   JSON API, monthly). It answers "how much has the shopping basket gone up in Málaga?" with
-   authority, but **not** "which supermarket is cheapest" or shrinkflation (index, not prices).
-3. **Ask for permission (tech lead, by email) from Dia first**, then Mercadona and Carrefour.
-   Dia is the only chain whose public, robots-allowed category pages already carry price, price
-   per unit and unit in machine-readable form, so with a written OK a polite once-a-day collector
-   for ~20 SKUs would be technically simple. If permission arrives, reopen this report and record
-   a Dia fixture; until then nothing from a retailer is stored in the repo.
-4. **Optional complement**: MAPA's weekly origin/wholesale prices for 34 fresh products (XLSX),
-   national only. Useful context ("tomato at origin vs. CPI"), not a basket.
+1. **Collect Dia, Aldi and Eroski daily** for the 20-product basket below, under the conditions
+   in the tech lead decision. Suggested approach per chain for the next wave:
+   - **Dia**: fetch ~12 category pages (milk, eggs, oils, rice, pasta, …) once a day and read the
+     embedded product JSON; pin one `object_id` per basket item. Best data quality (price, unit
+     price, unit, promo flag).
+   - **Aldi**: fetch the ~20 pinned product pages once a day and read the JSON-LD `offers.price`
+     plus `salesUnit`; compute EUR/kg or EUR/l from `salesUnit`.
+   - **Eroski**: fetch ~12 category pages once a day and parse the product tiles (name, "Ahora
+     X €", "1 LITRO A Y €"). Most fragile parser; stop on the first captcha.
+   - Respect each page's own pagination limits in robots.txt (Dia: up to `pag-5`).
+2. **Lidl**: optional "offers of the week" feed, not part of the basket, because prices exist only
+   for leaflet items with a start/end date.
+3. **Mercadona: not included.** Its prices are only reachable through `/api`, disallowed in
+   robots.txt. Options for the tech lead: ask Mercadona for permission (email), or accept the gap.
+   Going through `/api` anyway would break CLAUDE.md rule 6.
+4. **Keep INE provincial CPI for Málaga** as the official, monthly "how much has food gone up in
+   Málaga" line and as the fallback if a chain blocks us or asks us to stop.
+5. **Caveat on "Málaga"**: none of the included chains was asked for a Málaga postcode. Aldi and
+   Lidl publish national (peninsula) prices; Dia shows default prices without a postcode; Eroski
+   shows its default online store. The site should say "online prices in Spain, chains present
+   in Málaga" rather than "prices in Málaga shops".
 
-### Fallback source: INE CPI, Málaga province
+### Complement and fallback: INE CPI, Málaga province
 
 - **Endpoint**: `https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/{COD}?nult=13&tip=AM`
 - **Type**: official API (open data), no key, JSON.
@@ -101,7 +135,7 @@ automated client and must be read by a human (see [Open questions](#open-questio
 
 ## Proposed fixed basket (20 products)
 
-Meant to be comparable across chains if permission is obtained later. Each item is defined by a
+Meant to be comparable across Dia, Aldi and Eroski (and Mercadona if it is ever allowed). Each item is defined by a
 **generic description + target pack size**; per chain we would pin one SKU (store brand where
 possible) and always compare by **price per unit** (EUR/kg, EUR/l, EUR/dozen), storing pack size
 so shrinkflation is visible (same price, smaller `pack_size`).
@@ -137,9 +171,17 @@ milk, eggs, olive oil) if the project later shows national product-level CPI as 
 
 ## Access
 
-- **URL / endpoint**: none for retailers (see table). Fallback: `https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/{COD}`.
-- **Type**: retailers: unofficial JSON APIs or HTML only, no official API or open data from any
-  chain. Fallback: official API (open data).
+- **URL / endpoint**:
+  - Dia: `https://www.dia.es/<section>/<category>/c/L<id>` (e.g. `/huevos-leche-y-mantequilla/leche/c/L2051`).
+  - Aldi: `https://www.aldi.es/producto/<slug>-<id>.html` (e.g. `/producto/leche-semidesnatada-80500.html`).
+  - Eroski: `https://supermercado.eroski.es/es/supermercado/<id>-<slug>/...` (e.g. `.../2059808-leche-semidesnatada/`).
+  - Lidl: `https://www.lidl.es/p/<slug>/p<id>` (offers only).
+  - INE: `https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/{COD}`.
+  - Page URLs for each chain are listed in its sitemap (Dia `/sitemap.xml`, Aldi
+    `/sitemaps/.aldi-nord-sitemap-products.xml`, Eroski `/sitemap.xml`, Lidl
+    `/p/export/ES/es/product_sitemap.xml.gz`).
+- **Type**: retailers: public HTML pages (Dia and Aldi embed JSON; Eroski is plain HTML; Lidl a
+  Nuxt payload). No official API or open data from any chain. INE: official API (open data).
 - **Authentication**: retailers: none needed to browse, but several gate the catalogue behind
   postcode/store selection (Mercadona, Carrefour, Alcampo) and Alcampo partly behind login.
   INE: no key.
@@ -201,11 +243,22 @@ milk, eggs, olive oil) if the project later shows national product-level CPI as 
 - **Update frequency**: retailers: prices change daily/weekly (promotions). INE: monthly.
 - **Available history**: retailers: none (current price only). INE: series start in 2002
   (ECOICOP v2 back-cast); `nult=N` returns the last N periods.
-- **Useful fields** and mapping: see the fallback section. For Dia (if permission is given):
-  `sku_id` → `item_id`, `display_name` → `item_name` (pack size is in the name, e.g. "300 g",
-  so it has to be parsed), `prices.price` → `price` (EUR/unit), `prices.price_per_unit` +
-  `prices.measure_unit` (`KILO`, `LITRO`…) → `extra.unit_price`, `prices.is_promo_price`,
-  `prices.strikethrough_price` → `extra`.
+- **Useful fields** and mapping to `Observation` (INE: see its section). For all chains,
+  `item_id` is `<chain>:<basket item_id>` (e.g. `dia:milk_semi`), `category` is the basket item
+  id, `price` is the shelf price in EUR, `unit` is the comparison unit (`EUR/l`, `EUR/kg`,
+  `EUR/dozen`), and `extra` keeps `chain`, `sku`, `pack_size`, `unit_price`, `is_promo`, `url`.
+  - **Dia**: `object_id` → `extra.sku`; `display_name` → `item_name` (pack size is in the name,
+    e.g. "1 L", "pack 6 x 1 L", "300 g", so it has to be parsed); `prices.price` → `price`;
+    `prices.price_per_unit` + `prices.measure_unit` (`KILO`, `LITRO`…) → `extra.unit_price`;
+    `prices.is_promo_price`, `prices.strikethrough_price` → `extra`.
+  - **Aldi**: JSON-LD `Product.sku` → `extra.sku`; `name` + `brand.name` → `item_name`;
+    `offers.price` → `price`; embedded `salesUnit` ("1 l unidad") → `extra.pack_size`, unit price
+    computed; `currentPrice.validFrom`/`validUntil` (Unix seconds) → `extra`.
+  - **Eroski**: product tile text: name ("Leche semidesnatada EROSKI, botella 1,5 litros"),
+    "Ahora 1,45 €" → `price`, "1 LITRO A 0,97 €" → `extra.unit_price`; decimal comma.
+  - **Lidl** (offers): `price` 4.89, `packaging` "1l / l", `startDate`/`endDate` of the offer;
+    values sit in a Nuxt serialized array, referenced by index, so the parser must resolve
+    indices rather than read keys.
 - **Known issues**: retailer prices are postcode/store dependent and promotions change the
   shown price; INE is an index with monthly lag and provisional values.
 
@@ -234,19 +287,30 @@ milk, eggs, olive oil) if the project later shows national product-level CPI as 
     `_abck`/`bm_sz` cookies at Mercadona and Dia).
   - INE: `TABLAS_OPERACION/IPC` (to find the ECOICOP v2 provincial tables), then
     `DATOS_SERIE/IPC313868?nult=13&tip=AM` and `DATOS_SERIE/IPC307316?nult=13&tip=AM`.
-- Fixtures (fallback, real responses, unmodified):
+  - Second round, after the tech lead decision: the sitemaps of Mercadona, Dia, Eroski, Aldi
+    (index + products) and Lidl (index + products), then **one page per chain**: Mercadona
+    `/product/10381/leche-semidesnatada-hacendado-pack-6` (200, 2 KB shell, no price), Dia
+    `/huevos-leche-y-mantequilla/leche/c/L2051`, Eroski
+    `.../2059807-leche-batidos-y-bebidas-vegetales/2059808-leche-semidesnatada/`, Aldi
+    `/producto/leche-semidesnatada-80500.html`, Lidl `/p/aceite-de-oliva-virgen-extra/p11035332`.
+    All returned 200; no challenge or captcha was triggered.
+- Fixtures (real responses, unmodified):
+  - `src/boqueron/collectors/groceries/fixtures/dia_20261206.html` – milk category (171 KB).
+  - `src/boqueron/collectors/groceries/fixtures/aldi_20261206.html` – Milsani semi-skimmed milk 1 l, 0.83 EUR (184 KB).
+  - `src/boqueron/collectors/groceries/fixtures/eroski_20261206.html` – semi-skimmed milk category (1.3 MB; the site's pages are this heavy).
+  - `src/boqueron/collectors/groceries/fixtures/lidl_20261206.html` – extra virgin olive oil weekly offer, 4.89 EUR, 2026-12-14 to 2026-12-20 (412 KB).
   - `src/boqueron/collectors/groceries/fixtures/ine_ipc313868_malaga_food_20261206.json`
   - `src/boqueron/collectors/groceries/fixtures/ine_ipc307316_malaga_food_bev_20261206.json`
-- No retailer fixture was recorded, because no chain was marked feasible and allowed.
+- No Mercadona fixture: its only price source (`/api`) is disallowed in robots.txt.
 
 ## Open questions
 
 1. **Index in `Observation`**: the fallback yields an index (base 2025 = 100), not a price in
    euros. Is `unit="index_2025=100"` acceptable in the contract, or should CPI live under a
    different category/source_id (e.g. `cpi`)?
-2. **Permission requests**: should the tech lead email Dia (and Mercadona/Carrefour) asking for
-   written permission to read ~20 product prices once a day for a non-commercial public site?
-   Dia is the only one where this would be technically simple and polite.
+2. **Mercadona permission**: should the tech lead email Mercadona asking for written permission
+   to read ~20 prices once a day for a non-commercial site? Without it Mercadona stays out.
+   Asking Dia, Aldi and Eroski as well would remove the terms risk accepted above.
 3. **Human review of terms**: Mercadona, Carrefour and El Corte Inglés legal pages returned 403
    to automated clients, and Dia's is disallowed in robots.txt. A human should read them in a
    browser and paste the relevant clauses into this report.
@@ -254,3 +318,8 @@ milk, eggs, olive oil) if the project later shows national product-level CPI as 
    whether it still trades under that name in Málaga were not verified.
 5. **Junta de Andalucía observatory**: may have regional consumer prices for fresh products;
    worth a follow-up research task.
+6. **Postcode**: no included chain was queried with a Málaga postcode. Dia's default prices may
+   differ from Málaga's; checking that would mean setting a postcode, which the next wave should
+   only do through the site's normal, robots-allowed flow.
+7. **Fixture size**: the Eroski fixture is 1.3 MB. Keep it raw (current choice) or store it
+   gzipped and decompress in tests?
