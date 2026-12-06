@@ -1,0 +1,189 @@
+openapi: 3.1.0
+info:
+  title: The Boquerón Index API
+  version: 0.1.0
+  description: |
+    API pública de solo lectura. Este fichero es el contrato entre el backend (FastAPI)
+    y la web (Next.js): la web puede simular respuestas a partir de él antes de que
+    exista el backend. Cualquier cambio necesita la aprobación del tech lead.
+
+    Convenciones: fechas en ISO 8601 UTC; precios como string decimal ("1.539") para
+    no perder precisión.
+
+paths:
+  /v1/summary:
+    get:
+      summary: Resumen del día para la portada
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Summary" }
+
+  /v1/fuel/stations:
+    get:
+      summary: Gasolineras con su último precio
+      parameters:
+        - { name: fuel, in: query, required: true, schema: { $ref: "#/components/schemas/FuelType" } }
+        - { name: lat, in: query, schema: { type: number } }
+        - { name: lon, in: query, schema: { type: number } }
+        - { name: radius_km, in: query, schema: { type: number, default: 5, maximum: 50 } }
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 500 } }
+      responses:
+        "200":
+          description: Ordenadas por precio ascendente (y por distancia si se envían lat/lon)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Station" }
+
+  /v1/fuel/stations/{station_id}/history:
+    get:
+      summary: Histórico de precios de una gasolinera
+      parameters:
+        - { name: station_id, in: path, required: true, schema: { type: string } }
+        - { name: fuel, in: query, required: true, schema: { $ref: "#/components/schemas/FuelType" } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Series" }
+        "404": { description: Gasolinera no encontrada }
+
+  /v1/electricity/prices:
+    get:
+      summary: Precio de la luz por horas (PVPC) de un día
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date }, description: "Por defecto, hoy (hora de Madrid)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [date, hours]
+                properties:
+                  date: { type: string, format: date }
+                  hours:
+                    type: array
+                    items:
+                      type: object
+                      required: [hour, price, cheap]
+                      properties:
+                        hour: { type: integer, minimum: 0, maximum: 23 }
+                        price: { $ref: "#/components/schemas/Price" }
+                        cheap: { type: boolean, description: "Entre las horas más baratas del día" }
+        "404": { description: Aún no hay precios para ese día }
+
+  /v1/housing/areas:
+    get:
+      summary: Pisos turísticos por zona en la última instantánea
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [distrito, barrio], default: barrio } }
+      responses:
+        "200":
+          description: GeoJSON FeatureCollection; cada feature lleva las métricas en properties
+          content:
+            application/geo+json:
+              schema:
+                type: object
+                required: [type, features]
+                properties:
+                  type: { const: FeatureCollection }
+                  snapshot_date: { type: string, format: date }
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type: { const: Feature }
+                        geometry: { type: object }
+                        properties:
+                          type: object
+                          required: [name, listings]
+                          properties:
+                            name: { type: string }
+                            listings: { type: integer }
+                            median_price_night: { $ref: "#/components/schemas/Price" }
+
+  /v1/groceries/basket:
+    get:
+      summary: Evolución de la cesta fija por supermercado
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [chain, series]
+                  properties:
+                    chain: { type: string }
+                    series: { $ref: "#/components/schemas/Series" }
+
+components:
+  schemas:
+    Price:
+      type: string
+      pattern: "^[0-9]+(\\.[0-9]+)?$"
+      examples: ["1.539"]
+
+    FuelType:
+      type: string
+      enum: [gasolina95, gasolina98, diesel, diesel_premium, glp]
+
+    Station:
+      type: object
+      required: [id, name, price, updated_at, lat, lon]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        brand: { type: string }
+        address: { type: string }
+        lat: { type: number }
+        lon: { type: number }
+        price: { $ref: "#/components/schemas/Price" }
+        distance_km: { type: number, description: "Solo si se enviaron lat/lon" }
+        updated_at: { type: string, format: date-time }
+
+    Series:
+      type: object
+      required: [unit, points]
+      properties:
+        unit: { type: string, examples: ["EUR/l"] }
+        points:
+          type: array
+          items:
+            type: object
+            required: [t, price]
+            properties:
+              t: { type: string, format: date-time }
+              price: { $ref: "#/components/schemas/Price" }
+
+    Summary:
+      type: object
+      required: [generated_at, highlights]
+      properties:
+        generated_at: { type: string, format: date-time }
+        highlights:
+          type: array
+          items:
+            type: object
+            required: [category, label, value, unit]
+            properties:
+              category: { type: string, enum: [fuel, electricity, housing, groceries] }
+              label: { type: string, examples: ["Gasolina 95, media en Málaga"] }
+              value: { $ref: "#/components/schemas/Price" }
+              unit: { type: string }
+              change_7d_pct: { type: number, description: "Variación en 7 días, en %" }

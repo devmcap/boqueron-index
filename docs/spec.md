@@ -27,12 +27,14 @@ No lleva IA dentro: la IA está en el proceso de desarrollo (ver §7).
 ## 3. Arquitectura
 
 ```
-collectors/        Un paquete por fuente, todos con el mismo contrato (§4)
-pipeline/          Programación de ejecuciones, reintentos y carga en la base de datos
-api/               FastAPI: API pública de solo lectura, documentada con OpenAPI
-web/               Next.js: mapas, gráficas y páginas por categoría
-infra/             docker-compose para local; despliegue en GCP
-docs/              Esta especificación, decisiones (ADRs) y fichas de fuentes
+src/boqueron/core/        Contrato compartido (§4)
+src/boqueron/collectors/  Un subpaquete por fuente, todos con el mismo contrato
+src/boqueron/pipeline/    Programación de ejecuciones, reintentos y carga en la base de datos
+src/boqueron/api/         FastAPI: API pública de solo lectura (contrato en docs/api/openapi.yaml)
+web/                      Next.js: mapas, gráficas y páginas por categoría
+db/migrations/            Esquema SQL numerado
+infra/                    docker-compose para local; despliegue en GCP
+docs/                     Esta especificación, contrato de la API, decisiones (ADRs) y fichas de fuentes
 ```
 
 - **Base de datos**: PostgreSQL con PostGIS (mapas de gasolineras y barrios).
@@ -45,8 +47,9 @@ Es la pieza que permite que varios agentes trabajen en paralelo sin pisarse. Cad
 
 ```python
 class Collector(Protocol):
-    source_id: str                      # "carburantes", "pvpc", ...
-    def fetch(self) -> RawSnapshot: ... # descarga y devuelve la respuesta original
+    source_id: str  # "carburantes", "pvpc", ...
+
+    def fetch(self) -> RawSnapshot: ...  # descarga y devuelve la respuesta original
     def parse(self, raw: RawSnapshot) -> list[Observation]: ...
 ```
 
@@ -54,14 +57,14 @@ class Collector(Protocol):
 @dataclass
 class Observation:
     source_id: str
-    item_id: str          # id estable: estación, hora, anuncio, producto
+    item_id: str  # id estable: estación, hora, anuncio, producto
     item_name: str
-    category: str         # "gasolina95", "diesel", "kwh", "noche_turistico", ...
+    category: str  # "gasolina95", "diesel", "kwh", "noche_turistico", ...
     price: Decimal
-    unit: str             # "EUR/l", "EUR/kWh", "EUR/noche", "EUR/kg"
-    observed_at: datetime # UTC
+    unit: str  # "EUR/l", "EUR/kWh", "EUR/noche", "EUR/kg"
+    observed_at: datetime  # UTC
     location: Point | None
-    extra: dict           # campos propios de la fuente
+    extra: dict  # campos propios de la fuente
 ```
 
 Reglas:
