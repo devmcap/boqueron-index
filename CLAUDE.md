@@ -21,8 +21,7 @@ Read `docs/spec.md` before starting any task. It is the source of truth: if some
    - `docs/api/openapi.yaml` (contract between the API and the website)
 4. **Every PR includes tests and passes CI.** Its description explains what was done, what was decided and why, and what is left.
 5. **No network in tests.** Parsers are tested with recorded responses in `src/boqueron/collectors/<source_id>/fixtures/`.
-6. **Respect data sources.** Check their terms of use and robots.txt, identify the client with an honest User-Agent, rate-limit requests and always prefer official APIs or open data.
-7. **No secrets in the repo.** Keys go in environment variables; document the required ones in `.env.example`.
+6. **No secrets in the repo.** Keys go in environment variables; document the required ones in `.env.example`.
 
 ## Commands
 
