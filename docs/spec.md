@@ -67,6 +67,24 @@ class Observation:
     extra: dict  # source-specific fields
 ```
 
+Registry counts have no price, so they use a second contract (housing only, see `docs/adr/001-registered-flat-counts-contract.md`). Only the OpenRTA collector implements it; every priced source uses `Collector`:
+
+```python
+class RegisteredFlatCountCollector(Protocol):
+    source_id: str  # "housing_registry"
+
+    def fetch(self) -> RawSnapshot: ...
+    def parse(self, raw: RawSnapshot) -> list[RegisteredFlatCount]: ...
+
+
+@dataclass
+class RegisteredFlatCount:
+    source_id: str
+    neighborhood_id: str  # City Council code ID_BARRIO (never a district)
+    count: int  # registered tourist flats, >= 0; 0 is emitted, never omitted
+    observed_at: datetime  # UTC, date of the registry state at 00:00
+```
+
 Rules:
 - `parse` is a pure function: it is tested with **recorded responses** in `collectors/<source_id>/fixtures/`, with no network access.
 - No collector writes to the database. Only `pipeline/` does.
@@ -77,7 +95,8 @@ Rules:
 - `items`: anything with a price (station, product, listing, hour), with its location.
 - `observations`: `(item_id, category, price, unit, observed_at)`. The time series.
 - `runs`: every collector run with its status, duration, record count and error.
-- `areas`: Málaga districts and neighborhoods as polygons.
+- `areas`: Málaga districts and neighborhoods as polygons, with the City Council code (`external_id`).
+- `registered_flat_counts`: `(area_id, observed_on, count)`. Registered tourist flats per neighborhood and date, from the tourism registry. Neighborhoods only, one count per date, including `0` (ADR 001).
 
 ## 6. Website features (by priority)
 

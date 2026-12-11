@@ -1,12 +1,12 @@
 # Source: Housing (tourist flats and neighborhood boundaries)
 
-> Research report for `source_id: housing`. Checked against the live sites on 2026-12-06.
+> Research report for the housing sources (`source_id`s `housing_airbnb` and `housing_registry`, see Decision 6). Checked against the live sites on 2026-12-06.
 > Housing is not a single source: this report covers four candidates (A–D) plus a few rejected
 > ones, and ends with a combined recommendation.
 
 ## Summary
 
-- **source_id**: `housing`
+- **source_id**: `housing_airbnb` (Inside Airbnb) and `housing_registry` (OpenRTA). The research used `housing` for both; they were split on 2026-12-11 (ADR 001).
 - **Category**: housing
 - **Verdict**: ⚠️ feasible with conditions
 - **Reason for the verdict** (one sentence): Inside Airbnb (prices, CC BY 4.0, quarterly) plus the Junta de Andalucía tourism registry (official counts, CC BY 4.0, daily) plus Málaga City Council boundaries (CC BY 4.0, EPSG:4326 GeoJSON) cover everything §6.4 of the spec needs, but prices only exist as quarterly snapshots, with roughly one year of downloadable history, and one of the four snapshots has no prices at all.
@@ -16,15 +16,15 @@
 | Need (spec §6.4) | Source | Why |
 |---|---|---|
 | Median nightly price per area, over time | **A. Inside Airbnb**, `data/listings.csv.gz` | The only open source with prices per listing. Quarterly. |
-| Count of tourist flats per area, over time | **B. OpenRTA** (official registry) as the main count; Inside Airbnb's active-listing count shown next to it | The official registry is complete for legal flats and updated daily. Airbnb only shows one platform. |
+| Count of tourist flats per area, over time | **B. OpenRTA** (official registry) as the main count, **per neighborhood only** (ADR 001); Inside Airbnb's active-listing count shown next to it | The official registry is complete for legal flats and updated daily. Airbnb only shows one platform. |
 | Map polygons (`areas`) | **C. Málaga City Council**: `da_cartografiaDistritoMunicipal-4326.geojson` (11 districts) and `da_cartografiaBarrio-4326.geojson` (419 neighborhoods) | These are the official boundaries, already in WGS84. Inside Airbnb's own GeoJSON is the same 11 districts and is not needed. |
 | Optional context | **D. INE** (tourist dwellings by census section, twice a year; IPVA rent index by census district, yearly) | Official cross-checks. Not needed for v1. |
 
 What to build next (the collector wave):
 
-1. `areas`: a seed script loads the 11 districts (`kind='district'`) and the 419 neighborhoods (`kind='neighborhood'`) from source C, and is run again by hand when the City Council publishes a new version. This is not collector code.
+1. `areas`: a seed script loads the 11 districts (`kind='district'`) and the 419 neighborhoods (`kind='neighborhood'`) from source C, with their official code in `external_id` (`ID_DISMUNI` / `ID_BARRIO`), and is run again by hand when the City Council publishes a new version. This is not collector code.
 2. Inside Airbnb collector: one `RawSnapshot` per quarterly `listings.csv.gz`. The collector emits one `Observation` per listing with a usable price (category `tourist_night`, unit `EUR/night`). Per-area medians and counts are computed in SQL by joining `items.location` to `areas.geom`, instead of trusting the `neighbourhood_cleansed` column.
-3. OpenRTA collector: download the full JSON dump (not the CSV, see below) on a weekly or monthly schedule, keep only `Vivienda de uso turístico` in `MÁLAGA` municipality, and store the per-area count. A registered flat has no price, so these counts will go in a new per-area statistics model (see Decisions). That model must be approved before this collector is written.
+3. OpenRTA collector: download the full JSON dump (not the CSV, see below) on a weekly or monthly schedule, keep only `Vivienda de uso turístico` in `MÁLAGA` municipality, and store the count per neighborhood. A registered flat has no price, so these counts use their own contract, approved in [ADR 001](../adr/001-registered-flat-counts-contract.md): the collector (`source_id` `housing_registry`) implements `RegisteredFlatCountCollector` and returns `RegisteredFlatCount`s, stored in `registered_flat_counts` (migration 002). Counts are per neighborhood only, never per district.
 
 ## A. Inside Airbnb — Málaga
 
@@ -70,7 +70,7 @@ What to build next (the collector wave):
 
   | Observation | Value |
   |---|---|
-  | `source_id` | `"housing"` |
+  | `source_id` | `"housing_airbnb"` |
   | `item_id` | `"airbnb:<id>"` (the Airbnb listing id is stable across snapshots) |
   | `item_name` | `"<room_type> · <property_type>"`, never the free-text `name` |
   | `category` | `"tourist_night"` |
@@ -124,7 +124,7 @@ What to build next (the collector wave):
 - **Update frequency**: daily (catalogue: "Frecuencia de actualización: Diario"). The dump's `Last-Modified` header was 2026-12-06 12:22 UTC.
 - **Available history**: **none**. The dump is the current state of the registry. Withdrawn flats disappear, so the stock on a past date cannot be rebuilt from `registration_date`. Our own history starts with our first download, so we should store the raw dump each time (or at least the filtered Málaga subset).
 - **Useful fields**: `id` (registry record id), `registration_code`, `registration_date` (`YYYYMMDD`), `group` (Completa / Por habitaciones), `tot_gen_places` (beds), `tot_gen_ua` (rooms), `coord_x`/`coord_y` (**EPSG:25830, ETRS89 / UTM 30N, with a decimal comma**), `postal_code`.
-- **Mapping**: this is a count, not a price, so it does not fit `Observation` (`price` and `unit` are required). It will go in a new per-area statistics model (see Decisions). A reprojected point-in-polygon check against source C put 12,491 of the 12,602 geolocated flats inside a city neighborhood. By district: Centro 7,376, Carretera de Cádiz 1,515, Este 1,421, Cruz de Humilladero 764, Bailén-Miraflores 509, Teatinos-Universidad 245, Churriana 233, Palma-Palmilla 215, Ciudad Jardín 100, Puerto de la Torre 78, Campanillas 35. The other 111 fall outside every polygon (coordinates are probably wrong).
+- **Mapping**: this is a count, not a price, so it does not fit `Observation` (`price` and `unit` are required). It goes in its own model, `RegisteredFlatCount`: one count per neighborhood (identified by `ID_BARRIO`) and date, for every neighborhood, with `count = 0` when it has no registered flats ([ADR 001](../adr/001-registered-flat-counts-contract.md)). A reprojected point-in-polygon check against source C put 12,491 of the 12,602 geolocated flats inside a city neighborhood. By district (research evidence only: counts are stored and shown per neighborhood, never per district, per ADR 001): Centro 7,376, Carretera de Cádiz 1,515, Este 1,421, Cruz de Humilladero 764, Bailén-Miraflores 509, Teatinos-Universidad 245, Churriana 233, Palma-Palmilla 215, Ciudad Jardín 100, Puerto de la Torre 78, Campanillas 35. The other 111 fall outside every polygon (coordinates are probably wrong).
 - **Known issues**:
   - **The CSV dump is malformed.** The header has 72 columns, but 139,249 of 179,299 rows have 92 pipe-separated fields, so columns shift. Parsing it naively finds only 2,613 Málaga flats instead of 12,603. The JSON dump is consistent (1,463 records carry 20 extra keys, but each key is named, so it parses fine).
   - **The `GET /search` endpoint is unusable for us.** Every parameter is required (use `-` for "any"), and it rejects any accented enum value (`Vivienda de uso turístico`, `MÁLAGA`) with HTTP 422, whether it is sent as UTF-8 or Latin-1. The POST variant was not tested. Downloading the dump and filtering it locally is simpler and only one request.
@@ -164,11 +164,12 @@ What to build next (the collector wave):
   |---|---|---|
   | `kind` | `'district'` | `'neighborhood'` |
   | `name` | `NOMBRE.strip()` (e.g. `CENTRO`; consider title-casing for display) | `NOMBARRIO.strip()` |
+  | `external_id` (migration 002) | `str(ID_DISMUNI)` | `str(ID_BARRIO)` |
   | `geom` | `ST_Multi(ST_Force2D(geom))` | same |
 
 - **Known issues**:
   - Names are upper case and **padded with trailing spaces** (`"CIUDAD JARDIN "`). Accents are inconsistent (`CIUDAD JARDÍN` neighborhood vs `CIUDAD JARDIN ` district).
-  - **The neighborhood layer has no district field.** Neighborhood → district must come from a spatial join (centroid in polygon) or from `tramos_calle_BarrioDismuni.csv`. The `areas` table has no `parent_id`, so this relation is not stored today.
+  - **The neighborhood layer has no district field.** Neighborhood → district must come from a spatial join (centroid in polygon) or from `tramos_calle_BarrioDismuni.csv`. The `areas` table has no `parent_id`, so this relation is not stored today. A check on 2026-12-11 found 5 neighborhoods split between two districts (for example La Trinidad, Centro 53.2% / Bailén-Miraflores 46.8%), so district totals cannot be derived exactly from neighborhoods (see ADR 001).
   - 419 neighborhoods include industrial estates, the airport and "DSMO" (scattered rural) areas. Most will have zero tourist flats: 282 neighborhoods contain at least one Airbnb listing and 287 at least one registered flat. After `.strip()`, names are unique within each kind (checked), so `UNIQUE (kind, name)` holds today. The loader should still assert it.
 
 ## D. Optional — official statistics (INE, Ministry)
@@ -198,12 +199,13 @@ What to build next (the collector wave):
 
 ## Decisions (tech lead, 2026-12-06)
 
-1. **Registry counts get their own model.** OpenRTA counts will not be stored as fake-priced `Observation`s. A new model and table for per-area statistics (for example, the count of registered tourist flats per area and date) will be added. This changes the contract (`core/models.py`) and needs a new migration, so it is a separate task that must be designed and approved before the OpenRTA collector is written.
-2. **`areas` is loaded by a seed script**, not by a migration. The script downloads the City Council GeoJSON files (source C) and fills `areas`. It runs by hand and again when the boundaries change.
+1. **Registry counts get their own model.** OpenRTA counts will not be stored as fake-priced `Observation`s. Designed and approved on 2026-12-11 in [ADR 001](../adr/001-registered-flat-counts-contract.md): a housing-only `RegisteredFlatCount` model and a second collector protocol in `core/models.py`, the `registered_flat_counts` table (migration 002) and `GET /v1/housing/registered-flats`. Counts are per neighborhood only (there is no district level), the neighborhood is identified by its `ID_BARRIO` code, and every neighborhood gets a count on each date (`0` when it has no registered flats).
+2. **`areas` is loaded by a seed script**, not by a migration. The script downloads the City Council GeoJSON files (source C) and fills `areas`, including `external_id` (2026-12-11, ADR 001). It runs by hand and again when the boundaries change.
 3. **`observed_at` for Inside Airbnb is the snapshot `publishDate` at 00:00 UTC.**
 4. **Headline median filter**: entire homes only (`room_type == "Entire home/apt"`) with `0 < price ≤ 2000` EUR/night. Every listing still counts towards the number of listings.
 5. **No request for archived Inside Airbnb data.** History starts with the snapshots that can be downloaded today (prices from 2026-03-31) and grows one quarter at a time, as long as every raw snapshot is stored.
+6. **Distinct source ids (2026-12-11, ADR 001)**: Inside Airbnb is `housing_airbnb` and OpenRTA is `housing_registry`.
 
 ## Open questions
 
-1. Should `areas` get a `parent_id` (neighborhood → district) and a stable `external_id` (`ID_BARRIO`/`ID_DISMUNI`)? This needs a new migration.
+1. Should `areas` get a `parent_id` (neighborhood → district)? This needs a new migration. (The stable `external_id` was added in migration 002, see ADR 001.)
