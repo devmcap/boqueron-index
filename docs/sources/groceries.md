@@ -38,20 +38,20 @@ terms analysis only partly:
 
 Conditions that apply to every included chain (tech lead decisions of 2026-12-06):
 
-- **Frequency: one run every ~15 minutes per chain** (96 runs a day), not once a day and not
-  every minute. Each run fetches the chain's basket pages once, so the volume per chain is
-  `pages × 96`:
+- **Frequency: one run a day per chain.** Tech lead decision of 2026-12-11, replacing the
+  earlier decision of one run every ~15 minutes: prices change at most once a day, so more
+  frequent runs only add load and legal risk. Each run fetches the chain's basket pages once:
 
   | Chain | Pages per run | Requests per day | Approx. transfer per day |
   |---|---|---|---|
-  | Dia | ~12 category pages | ~1,150 | ~200 MB (171 KB/page) |
-  | Aldi | ~20 product pages | ~1,920 | ~350 MB (184 KB/page) |
-  | Eroski | ~12 category pages | ~1,150 | ~1.5 GB (1.3 MB/page) |
+  | Dia | ~12 category pages | ~12 | ~2 MB (171 KB/page) |
+  | Aldi | ~20 product pages | ~20 | ~3.7 MB (184 KB/page) |
+  | Eroski | ~12 category pages | ~12 | ~16 MB (1.3 MB/page) |
 
   The figures assume the page counts in the [Recommendation](#recommendation) and the fixture
   sizes; they grow if the basket needs more pages.
-- **Jitter**: start each run at a random offset (e.g. 0–5 minutes) instead of on exact clock
-  marks (:00, :15, :30, :45), and space the requests within a run (a few seconds apart, in a
+- **Jitter**: start each run at a random offset (e.g. 0–5 minutes) instead of on an exact
+  clock mark, and space the requests within a run (a few seconds apart, in a
   shuffled order), so the load does not arrive as a synchronised burst.
 - **Backoff and alerting on errors**: on timeouts or 5xx responses, retry with exponential
   backoff a small number of times; if a run still fails, record it in `runs` and raise an alert.
@@ -65,16 +65,13 @@ Conditions that apply to every included chain (tech lead decisions of 2026-12-06
 - **Link to the source**: the site shows the chain name and a link to the source product
   page next to every price (confirmed by the tech lead), so every `Observation.extra` must
   carry the product `url`.
-- **De-duplication**: prices typically change at most once a day (promotions start and end on
-  day boundaries), so with 15-minute sampling almost every observation repeats the previous
-  one. Store a new observation only when the price (or pack size, unit price or promo flag)
+- **De-duplication**: prices typically change at most once a day and often only weekly
+  (promotions start and end on day boundaries), so many daily observations repeat the
+  previous one. Store a new observation only when the price (or pack size, unit price or promo flag)
   changes, and keep the last-seen time in the run log; or leave the decision to the pipeline,
-  which must then de-duplicate before loading. Either way the series should not hold 96
-  identical rows per product per day.
+  which must then de-duplicate before loading. Either way the series should not hold a run
+  of identical rows for a product whose price has not changed.
 - Remove a chain on request.
-
-Note: `docs/spec.md` still lists the groceries frequency as "Daily"; it should be updated to
-match this decision.
 
 ### Verdict in one table
 
@@ -97,17 +94,17 @@ automated client and must be read by a human (see [Open questions](#open-questio
 
 ## Recommendation
 
-1. **Collect Dia, Aldi and Eroski every ~15 minutes (with jitter)** for the 20-product basket
+1. **Collect Dia, Aldi and Eroski once a day (with jitter)** for the 20-product basket
    below, under the conditions in the tech lead decision (backoff, `runs` record and alert on
    errors or blocks; no evasion; `extra.url` on every observation; de-duplicate unchanged
    prices). Suggested approach per chain for the next wave:
-   - **Dia**: fetch ~12 category pages (milk, eggs, oils, rice, pasta, …) per run (~1,150
+   - **Dia**: fetch ~12 category pages (milk, eggs, oils, rice, pasta, …) per run (~12
      requests a day) and read the embedded product JSON; pin one `object_id` per basket item.
      Best data quality (price, unit price, unit, promo flag).
-   - **Aldi**: fetch the ~20 pinned product pages per run (~1,920 requests a day) and read the
+   - **Aldi**: fetch the ~20 pinned product pages per run (~20 requests a day) and read the
      JSON-LD `offers.price` plus `salesUnit`; compute EUR/kg or EUR/l from `salesUnit`. Aldi
      publishes `validFrom`/`validUntil`, so most runs will see an unchanged price.
-   - **Eroski**: fetch ~12 category pages per run (~1,150 requests, ~1.5 GB a day because pages
+   - **Eroski**: fetch ~12 category pages per run (~12 requests, ~16 MB a day because pages
      are 1.3 MB) and parse the product tiles (name, "Ahora X €", "1 LITRO A Y €"). Most fragile
      parser and the heaviest load; it is the first candidate for a lower frequency if the
      volume becomes a problem. Back off and alert on the first captcha.
@@ -318,8 +315,8 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
     (Directive 96/9/EC art. 7(5); Spanish LPI art. 133), and terms of use can bind as a contract
     where database rights do not apply (CJEU C-30/14 *Ryanair v PR Aviation*). Frequent
     automated collection for a public comparison site is exactly the pattern those rules
-    target, and 15-minute sampling makes the extraction more "repeated and systematic" than a
-    daily read would.
+    target. This is one reason collection runs once a day: frequent sampling would make the
+    extraction more "repeated and systematic".
   - **INE (fallback)**: statistical information is reusable under **CC BY 4.0**, with attribution
     ("Elaboración propia con datos extraídos del sitio web del INE: www.ine.es") and the date of
     last update; it must not suggest INE endorses the project. See
@@ -334,7 +331,7 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
 ## Data
 
 - **Update frequency**: retailers: prices change at most daily, often weekly (promotions);
-  collected every ~15 minutes and de-duplicated (see the tech lead decision). INE: monthly.
+  collected once a day and de-duplicated (see the tech lead decision). INE: monthly.
 - **Available history**: retailers: none (current price only). INE: series start in 2002
   (ECOICOP v2 back-cast); `nult=N` returns the last N periods.
 - **Useful fields** and mapping to `Observation` (INE: see its section). For all chains,
