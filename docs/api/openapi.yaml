@@ -112,6 +112,24 @@ paths:
                             listings: { type: integer }
                             median_price_night: { $ref: "#/components/schemas/Price" }
 
+  /v1/housing/registered-flats:
+    get:
+      summary: Registered tourist flats per neighborhood (official registry, OpenRTA)
+      description: |
+        Count of flats in the Junta de Andalucía tourism registry per neighborhood on one
+        date. Neighborhoods only: there is no district level for these counts (ADR 001).
+        Every neighborhood has a feature on each date with counts; `registered_flats: 0`
+        means no registered flats, while a date with no counts returns 404.
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date }, description: "Defaults to the latest date with counts" }
+      responses:
+        "200":
+          description: GeoJSON FeatureCollection; one feature per neighborhood (including those with 0 flats)
+          content:
+            application/geo+json:
+              schema: { $ref: "#/components/schemas/RegisteredFlatCounts" }
+        "404": { description: No counts available for that date }
+
   /v1/groceries/basket:
     get:
       summary: Fixed basket price over time, per supermarket chain
@@ -170,6 +188,28 @@ components:
             properties:
               t: { type: string, format: date-time }
               price: { $ref: "#/components/schemas/Price" }
+
+    RegisteredFlatCounts:
+      type: object
+      required: [type, date, features]
+      properties:
+        type: { const: FeatureCollection }
+        date: { type: string, format: date, description: "Date of the registry state" }
+        features:
+          type: array
+          items:
+            type: object
+            required: [type, geometry, properties]
+            properties:
+              type: { const: Feature }
+              geometry: { type: object, description: "Neighborhood polygon" }
+              properties:
+                type: object
+                required: [neighborhood_id, name, registered_flats]
+                properties:
+                  neighborhood_id: { type: string, description: "City Council neighborhood code (ID_BARRIO)", examples: ["1481"] }
+                  name: { type: string, description: "Neighborhood name" }
+                  registered_flats: { type: integer, minimum: 0, description: "0 means no registered flats, not missing data" }
 
     Summary:
       type: object
